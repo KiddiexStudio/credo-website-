@@ -1,0 +1,345 @@
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--credo-black);
+  color: var(--credo-text);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  background-color: var(--credo-black);
+  color: var(--credo-text);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  line-height: 1.5;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--credo-black);
+}
+::-webkit-scrollbar-thumb {
+  background: #2e2e2e;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--credo-chrome);
+}
+
+.credo-container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+@media (max-width: 768px) {
+  .credo-container {
+    padding: 0 16px;
+  }
+}
+
+.chrome-text {
+  background: var(--credo-chrome-grad);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.display-title {
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.heading-font {
+  font-family: var(--font-heading);
+  letter-spacing: 0.04em;
+}
+
+.mono-font {
+  font-family: var(--font-mono);
+}
+
+/* Buttons */
+.btn-chrome {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 24px;
+  background: var(--credo-chrome-grad);
+  color: #050505;
+  border: none;
+  border-radius: var(--radius-xs);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.btn-chrome:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(192, 192, 192, 0.22);
+}
+
+.btn-chrome:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 22px;
+  background: transparent;
+  color: var(--credo-metallic-white);
+  border: 1px solid var(--credo-border-strong);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--credo-metallic-white);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.btn-outline:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-sm {
+  padding: 7px 14px;
+  font-size: 11px;
+}
+
+/* Inputs & Cards */
+.credo-card {
+  background: var(--credo-card);
+  border: 1px solid var(--credo-border);
+  border-radius: var(--radius-sm);
+}
+
+.credo-surface {
+  background: var(--credo-surface);
+  border: 1px solid var(--credo-border);
+  border-radius: var(--radius-sm);
+}
+
+.credo-input,
+.credo-select,
+.credo-textarea {
+  width: 100%;
+  padding: 11px 14px;
+  background: var(--credo-black-2);
+  border: 1px solid var(--credo-border);
+  border-radius: var(--radius-xs);
+  color: var(--credo-text);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.credo-input:focus,
+.credo-select:focus,
+.credo-textarea:focus {
+  border-color: var(--credo-chrome);
+}
+
+.credo-label {
+  display: block;
+  font-size: 11px;
+  font-family: var(--font-heading);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--credo-text-secondary);
+  margin-bottom: 6px;
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  font-size: 10px;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--credo-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--credo-metallic-white);
+}
+
+.badge-success {
+  border-color: rgba(74, 222, 128, 0.4);
+  color: var(--credo-success);
+  background: rgba(74, 222, 128, 0.08);
+}
+
+.badge-warning {
+  border-color: rgba(251, 191, 36, 0.4);
+  color: var(--credo-warning);
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.badge-danger {
+  border-color: rgba(248, 113, 113, 0.4);
+  color: var(--credo-danger);
+  background: rgba(248, 113, 113, 0.08);
+}
+
+.badge-chrome {
+  background: var(--credo-chrome-grad);
+  color: #050505;
+  border: none;
+}
+
+/* Skeleton Loader */
+.skeleton {
+  background: linear-gradient(90deg, #151515 25%, #232323 50%, #151515 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s infinite;
+  border-radius: var(--radius-sm);
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* Grid Helpers */
+.products-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+@media (max-width: 1120px) {
+  .products-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .products-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+.section-pad {
+  padding: 72px 0;
+}
+
+@media (max-width: 768px) {
+  .section-pad {
+    padding: 44px 0;
+  }
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.credo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.credo-table th,
+.credo-table td {
+  padding: 12px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--credo-border);
+  vertical-align: middle;
+}
+
+.credo-table th {
+  font-family: var(--font-heading);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--credo-text-secondary);
+  background: var(--credo-black-2);
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Print Invoice Styling */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .printable-sheet {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}

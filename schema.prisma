@@ -1,0 +1,828 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// USERS, ROLES & AUTHENTICATION
+// ==========================================
+
+enum RoleName {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        RoleName @unique
+  description String?
+  users       User[]
+  createdAt   DateTime @default(now())
+}
+
+model User {
+  id                  String                 @id @default(cuid())
+  email               String                 @unique
+  passwordHash        String
+  fullName            String
+  phone               String?
+  gstin               String?
+  roleId              String
+  role                Role                   @relation(fields: [roleId], references: [id])
+  isActive            Boolean                @default(true)
+  resetTokenHash      String?
+  resetTokenExpiresAt DateTime?
+  addresses           Address[]
+  cart                Cart?
+  wishlist            Wishlist?
+  orders              Order[]
+  reviews             Review[]
+  returnRequests      ReturnRequest[]
+  couponUsages        CouponUsage[]
+  activities          ProductActivity[]
+  auditLogs           AuditLog[]
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label      String   @default("Home")
+  fullName   String
+  phone      String
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  stateCode  String?
+  postalCode String
+  country    String   @default("India")
+  gstin      String?
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// ==========================================
+// CATALOG: CATEGORIES, COLLECTIONS, PRODUCTS
+// ==========================================
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  highlight   String?   // e.g. BOTTOMS, ACCENTS, SHADES, JACKET, TEES, TOP
+  description String?
+  imageUrl    String?
+  sortOrder   Int       @default(0)
+  isActive    Boolean   @default(true)
+  products    Product[]
+  coupons     Coupon[]  @relation("CouponCategories")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Collection {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  subtitle    String?
+  description String?
+  bannerUrl   String?
+  isFeatured  Boolean   @default(false)
+  sortOrder   Int       @default(0)
+  isActive    Boolean   @default(true)
+  products    Product[] @relation("ProductCollections")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Product {
+  id               String             @id @default(cuid())
+  name             String
+  slug             String             @unique
+  skuPrefix        String             @unique
+  shortDescription String?
+  description      String
+  fabricDetails    String?
+  careInstructions String?
+  sizeGuideJson    Json?
+  hsnCode          String             @default("6203")
+  taxRate          Decimal?           @db.Decimal(5, 2) // Overrides StoreSettings.defaultTaxRate if set
+  basePrice        Decimal            @db.Decimal(12, 2)
+  compareAtPrice   Decimal?           @db.Decimal(12, 2)
+  discountPercent  Decimal?           @db.Decimal(5, 2)
+  isActive         Boolean            @default(true)
+  isNewArrival     Boolean            @default(false)
+  isBestSeller     Boolean            @default(false)
+  isTrending       Boolean            @default(false)
+  isTrendingPinned Boolean            @default(false)
+  trendingRank     Int?
+  trendingStartAt  DateTime?
+  trendingEndAt    DateTime?
+  categoryId       String
+  category         Category           @relation(fields: [categoryId], references: [id])
+  collections      Collection[]       @relation("ProductCollections")
+  images           ProductImage[]
+  variants         ProductVariant[]
+  reviews          Review[]
+  wishlistItems    WishlistItem[]
+  activities       ProductActivity[]
+  trendingScore    TrendingScore?
+  coupons          Coupon[]           @relation("CouponProducts")
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  altText   String?
+  isPrimary Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model ProductVariant {
+  id         String      @id @default(cuid())
+  productId  String
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku        String      @unique
+  size       String
+  color      String
+  colorHex   String?
+  price      Decimal?    @db.Decimal(12, 2) // Optional variant price override
+  isActive   Boolean     @default(true)
+  inventory  Inventory?
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@unique([productId, size, color])
+}
+
+model Inventory {
+  id                String         @id @default(cuid())
+  variantId         String         @unique
+  variant           ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  quantityAvailable Int            @default(0)
+  quantityReserved  Int            @default(0)
+  lowStockThreshold Int            @default(5)
+  warehouseLocation String?
+  updatedAt         DateTime       @updatedAt
+}
+
+// ==========================================
+// CART & WISHLIST
+// ==========================================
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String?    @unique
+  user      User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId String?    @unique
+  items     CartItem[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+  id        String         @id @default(cuid())
+  cartId    String
+  cart      Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variantId String
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  quantity  Int            @default(1)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([cartId, variantId])
+}
+
+model Wishlist {
+  id        String         @id @default(cuid())
+  userId    String         @unique
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     WishlistItem[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  wishlistId String
+  wishlist  Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([wishlistId, productId])
+}
+
+// ==========================================
+// COUPONS
+// ==========================================
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+model Coupon {
+  id                   String        @id @default(cuid())
+  code                 String        @unique
+  description          String?
+  discountType         DiscountType
+  discountValue        Decimal       @db.Decimal(12, 2)
+  minOrderValue        Decimal?      @db.Decimal(12, 2)
+  maxDiscount          Decimal?      @db.Decimal(12, 2)
+  usageLimit           Int?
+  perUserLimit         Int?          @default(1)
+  usedCount            Int           @default(0)
+  firstOrderOnly       Boolean       @default(false)
+  startsAt             DateTime?
+  expiresAt            DateTime?
+  isActive             Boolean       @default(true)
+  applicableProducts   Product[]     @relation("CouponProducts")
+  applicableCategories Category[]    @relation("CouponCategories")
+  usages               CouponUsage[]
+  orders               Order[]
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+}
+
+model CouponUsage {
+  id             String   @id @default(cuid())
+  couponId       String
+  coupon         Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  orderId        String?  @unique
+  order          Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  discountAmount Decimal  @db.Decimal(12, 2)
+  usedAt         DateTime @default(now())
+}
+
+// ==========================================
+// ORDERS, PAYMENTS & RETURNS
+// ==========================================
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  INVOICE_GENERATED
+  PACKED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURNED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  RAZORPAY
+  STRIPE
+  COD
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  COD_PENDING
+  COD_COLLECTED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+model Order {
+  id                 String          @id @default(cuid())
+  orderNumber        String          @unique
+  userId             String
+  user               User            @relation(fields: [userId], references: [id])
+  status             OrderStatus     @default(PENDING)
+  paymentMethod      PaymentMethod
+  paymentStatus      PaymentStatus   @default(PENDING)
+  currency           String          @default("INR")
+  subtotal           Decimal         @db.Decimal(12, 2)
+  productDiscount    Decimal         @default(0) @db.Decimal(12, 2)
+  couponDiscount     Decimal         @default(0) @db.Decimal(12, 2)
+  couponId           String?
+  coupon             Coupon?         @relation(fields: [couponId], references: [id])
+  couponCode         String?
+  shippingCharge     Decimal         @default(0) @db.Decimal(12, 2)
+  taxableAmount      Decimal         @default(0) @db.Decimal(12, 2)
+  taxAmount          Decimal         @default(0) @db.Decimal(12, 2)
+  totalAmount        Decimal         @db.Decimal(12, 2)
+  billingAddress     Json
+  shippingAddress    Json
+  customerGstNumber  String?
+  notes              String?
+  trackingNumber     String?
+  courierName        String?
+  shippedAt          DateTime?
+  deliveredAt        DateTime?
+  cancelledAt        DateTime?
+  cancellationReason String?
+  items              OrderItem[]
+  payments           Payment[]
+  couponUsage        CouponUsage?
+  invoice            Invoice?
+  packingSlip        PackingSlip?
+  fulfillmentJob     FulfillmentJob?
+  returnRequests     ReturnRequest[]
+  emailLogs          EmailLog[]
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+}
+
+model OrderItem {
+  id             String         @id @default(cuid())
+  orderId        String
+  order          Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variantId      String
+  variant        ProductVariant @relation(fields: [variantId], references: [id])
+  productName    String
+  sku            String
+  size           String
+  color          String
+  hsnCode        String         @default("6203")
+  quantity       Int
+  unitPrice      Decimal        @db.Decimal(12, 2)
+  discountAmount Decimal        @default(0) @db.Decimal(12, 2)
+  taxableAmount  Decimal        @db.Decimal(12, 2)
+  taxRate        Decimal        @db.Decimal(5, 2)
+  taxAmount      Decimal        @db.Decimal(12, 2)
+  totalAmount    Decimal        @db.Decimal(12, 2)
+  createdAt      DateTime       @default(now())
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  orderId           String
+  order             Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider          PaymentMethod
+  providerOrderId   String?
+  providerPaymentId String?       @unique
+  idempotencyKey    String?       @unique
+  webhookEventId    String?       @unique
+  amount            Decimal       @db.Decimal(12, 2)
+  currency          String        @default("INR")
+  methodDetail      String?       // e.g. upi, card, netbanking, cod
+  status            PaymentStatus @default(PENDING)
+  signatureVerified Boolean       @default(false)
+  rawResponse       Json?
+  failureReason     String?
+  refundedAmount    Decimal       @default(0) @db.Decimal(12, 2)
+  paidAt            DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+}
+
+enum ReturnType {
+  RETURN
+  EXCHANGE
+  CANCELLATION
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  RECEIVED
+  REFUNDED
+  EXCHANGED
+}
+
+model ReturnRequest {
+  id           String       @id @default(cuid())
+  orderId      String
+  order        Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User         @relation(fields: [userId], references: [id])
+  type         ReturnType   @default(RETURN)
+  reason       String
+  itemsJson    Json
+  refundAmount Decimal?     @db.Decimal(12, 2)
+  status       ReturnStatus @default(REQUESTED)
+  adminNotes   String?
+  creditNote   CreditNote?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+// ==========================================
+// AUTOMATED BILLING, GST INVOICES & CREDIT NOTES
+// ==========================================
+
+enum SupplyType {
+  INTRA_STATE
+  INTER_STATE
+  EXPORT
+}
+
+enum InvoiceStatus {
+  ISSUED
+  PARTIALLY_CREDITED
+  CREDITED
+  CANCELLED
+}
+
+model InvoiceSequence {
+  id            String   @id @default(cuid())
+  prefix        String
+  financialYear String
+  sequenceType  String   @default("INVOICE") // INVOICE or CREDIT_NOTE
+  lastNumber    Int      @default(0)
+  updatedAt     DateTime @updatedAt
+
+  @@unique([prefix, financialYear, sequenceType])
+}
+
+model Invoice {
+  id                  String           @id @default(cuid())
+  invoiceNumber       String           @unique
+  orderId             String           @unique
+  order               Order            @relation(fields: [orderId], references: [id])
+  invoiceDate         DateTime         @default(now())
+  status              InvoiceStatus    @default(ISSUED)
+  isImmutable         Boolean          @default(true)
+  isGstInvoice        Boolean          @default(false)
+  supplyType          SupplyType       @default(INTRA_STATE)
+  placeOfSupply       String?
+  currency            String           @default("INR")
+  sellerSnapshot      Json
+  buyerSnapshot       Json
+  subtotal            Decimal          @db.Decimal(12, 2)
+  productDiscount     Decimal          @default(0) @db.Decimal(12, 2)
+  couponDiscount      Decimal          @default(0) @db.Decimal(12, 2)
+  shippingCharge      Decimal          @default(0) @db.Decimal(12, 2)
+  shippingTaxable     Decimal          @default(0) @db.Decimal(12, 2)
+  shippingTax         Decimal          @default(0) @db.Decimal(12, 2)
+  taxableAmount       Decimal          @db.Decimal(12, 2)
+  cgstAmount          Decimal          @default(0) @db.Decimal(12, 2)
+  sgstAmount          Decimal          @default(0) @db.Decimal(12, 2)
+  igstAmount          Decimal          @default(0) @db.Decimal(12, 2)
+  totalTax            Decimal          @default(0) @db.Decimal(12, 2)
+  totalAmount         Decimal          @db.Decimal(12, 2)
+  amountInWords       String
+  paymentStatusLabel  String
+  paymentMethodLabel  String
+  taxDisclaimer       String?
+  pdfPathA4           String?
+  pdfPathA5           String?
+  items               InvoiceItem[]
+  creditNotes         CreditNote[]
+  fulfillmentJobs     FulfillmentJob[]
+  printJobs           PrintJob[]
+  emailLogs           EmailLog[]
+  createdAt           DateTime         @default(now())
+}
+
+model InvoiceItem {
+  id             String   @id @default(cuid())
+  invoiceId      String
+  invoice        Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productName    String
+  sku            String
+  size           String?
+  color          String?
+  hsnCode        String
+  quantity       Int
+  unitPrice      Decimal  @db.Decimal(12, 2)
+  discountAmount Decimal  @default(0) @db.Decimal(12, 2)
+  taxableValue   Decimal  @db.Decimal(12, 2)
+  taxRate        Decimal  @db.Decimal(5, 2)
+  cgstRate       Decimal  @default(0) @db.Decimal(5, 2)
+  cgstAmount     Decimal  @default(0) @db.Decimal(12, 2)
+  sgstRate       Decimal  @default(0) @db.Decimal(5, 2)
+  sgstAmount     Decimal  @default(0) @db.Decimal(12, 2)
+  igstRate       Decimal  @default(0) @db.Decimal(5, 2)
+  igstAmount     Decimal  @default(0) @db.Decimal(12, 2)
+  totalAmount    Decimal  @db.Decimal(12, 2)
+}
+
+model CreditNote {
+  id               String         @id @default(cuid())
+  creditNoteNumber String         @unique
+  invoiceId        String
+  invoice          Invoice        @relation(fields: [invoiceId], references: [id])
+  returnRequestId  String?        @unique
+  returnRequest    ReturnRequest? @relation(fields: [returnRequestId], references: [id])
+  reason           String
+  taxableAmount    Decimal        @db.Decimal(12, 2)
+  cgstAmount       Decimal        @default(0) @db.Decimal(12, 2)
+  sgstAmount       Decimal        @default(0) @db.Decimal(12, 2)
+  igstAmount       Decimal        @default(0) @db.Decimal(12, 2)
+  totalTax         Decimal        @default(0) @db.Decimal(12, 2)
+  refundAmount     Decimal        @db.Decimal(12, 2)
+  amountInWords    String
+  itemsJson        Json
+  pdfPath          String?
+  issuedBy         String?
+  issuedAt         DateTime       @default(now())
+  createdAt        DateTime       @default(now())
+}
+
+// ==========================================
+// PACKING SLIPS, FULFILLMENT & PRINTING QUEUE
+// ==========================================
+
+enum FulfillmentStatus {
+  PENDING
+  PICKING
+  AWAITING_PRINT
+  PRINTED
+  PACKED
+  READY_TO_SHIP
+  SHIPPED
+  DELIVERED
+  HOLD
+}
+
+enum PrintStatus {
+  QUEUED
+  PRINTING
+  PRINTED
+  FAILED
+  PRINTER_UNAVAILABLE
+}
+
+enum PrintDocumentType {
+  INVOICE_A4
+  INVOICE_A5
+  PACKING_SLIP
+  CREDIT_NOTE
+}
+
+model PackingSlip {
+  id              String           @id @default(cuid())
+  slipNumber      String           @unique
+  orderId         String           @unique
+  order           Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  hidePrices      Boolean          @default(true)
+  itemsJson       Json
+  shippingAddress Json
+  pdfPath         String?
+  fulfillmentJobs FulfillmentJob[]
+  printJobs       PrintJob[]
+  createdAt       DateTime         @default(now())
+}
+
+model FulfillmentJob {
+  id                          String            @id @default(cuid())
+  orderId                     String            @unique
+  order                       Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  invoiceId                   String?
+  invoice                     Invoice?          @relation(fields: [invoiceId], references: [id])
+  packingSlipId               String?
+  packingSlip                 PackingSlip?      @relation(fields: [packingSlipId], references: [id])
+  status                      FulfillmentStatus @default(PENDING)
+  checklistProductsPicked     Boolean           @default(false)
+  checklistSizesVerified      Boolean           @default(false)
+  checklistQuantitiesVerified Boolean           @default(false)
+  checklistInvoiceGenerated   Boolean           @default(false)
+  checklistInvoicePrinted     Boolean           @default(false)
+  checklistInvoiceInserted    Boolean           @default(false)
+  checklistPackageSealed      Boolean           @default(false)
+  checklistShippingLabel      Boolean           @default(false)
+  invoicePrintedConfirmedBy   String?
+  invoicePrintedAt            DateTime?
+  invoiceInsertedConfirmedBy  String?
+  invoiceInsertedAt           DateTime?
+  packedBy                    String?
+  packedAt                    DateTime?
+  notes                       String?
+  createdAt                   DateTime          @default(now())
+  updatedAt                   DateTime          @updatedAt
+}
+
+model PrintJob {
+  id            String            @id @default(cuid())
+  invoiceId     String?
+  invoice       Invoice?          @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  packingSlipId String?
+  packingSlip   PackingSlip?      @relation(fields: [packingSlipId], references: [id], onDelete: Cascade)
+  documentType  PrintDocumentType @default(INVOICE_A4)
+  format        String            @default("A4")
+  status        PrintStatus       @default(QUEUED)
+  attempts      Int               @default(0)
+  printerName   String?
+  errorMessage  String?
+  printedBy     String?
+  printedAt     DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+}
+
+// ==========================================
+// EMAIL LOGS
+// ==========================================
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+  NOT_CONFIGURED
+}
+
+model EmailLog {
+  id           String      @id @default(cuid())
+  orderId      String?
+  order        Order?      @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  invoiceId    String?
+  invoice      Invoice?    @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  recipient    String
+  subject      String
+  templateType String      // INVOICE, ORDER_CONFIRMATION, SHIPPING, RESET_PASSWORD
+  status       EmailStatus @default(QUEUED)
+  attempts     Int         @default(0)
+  errorMessage String?
+  messageId    String?
+  sentAt       DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+// ==========================================
+// REVIEWS, TRENDING ENGINE & CONTENT
+// ==========================================
+
+model Review {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating     Int
+  title      String?
+  comment    String
+  isVerified Boolean  @default(false)
+  isApproved Boolean  @default(true)
+  createdAt  DateTime @default(now())
+}
+
+enum ActivityType {
+  VIEW
+  WISHLIST_ADD
+  CART_ADD
+  PURCHASE
+}
+
+model ProductActivity {
+  id        String       @id @default(cuid())
+  productId String
+  product   Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sessionId String?
+  type      ActivityType
+  createdAt DateTime     @default(now())
+
+  @@index([productId, type, createdAt])
+}
+
+model TrendingScore {
+  id            String   @id @default(cuid())
+  productId     String   @unique
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  viewsCount    Int      @default(0)
+  wishlistCount Int      @default(0)
+  cartAddCount  Int      @default(0)
+  purchaseCount Int      @default(0)
+  manualBoost   Decimal  @default(0) @db.Decimal(10, 2)
+  computedScore Decimal  @default(0) @db.Decimal(12, 2)
+  updatedAt     DateTime @updatedAt
+}
+
+model TrendingCampaign {
+  id          String   @id @default(cuid())
+  title       String
+  subtitle    String?
+  bannerUrl   String?
+  startsAt    DateTime
+  endsAt      DateTime
+  isActive    Boolean  @default(true)
+  productIds  Json     // Array of product IDs featured in campaign
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SocialMediaPost {
+  id          String   @id @default(cuid())
+  platform    String   @default("INSTAGRAM")
+  mediaType   String   @default("IMAGE") // IMAGE, REEL, CAROUSEL
+  title       String?
+  caption     String?
+  mediaUrl    String
+  permalink   String?
+  taggedSkus  Json?    // Product IDs for "Shop This Look"
+  isLookbook  Boolean  @default(true)
+  isReel      Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  postedAt    DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Banner {
+  id        String   @id @default(cuid())
+  title     String
+  subtitle  String?
+  ctaLabel  String?
+  ctaLink   String?
+  imageUrl  String
+  placement String   @default("HERO") // HERO, TRENDING, COLLECTION
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  author    String
+  location  String?
+  quote     String
+  rating    Int      @default(5)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+// ==========================================
+// STORE SETTINGS & AUDIT LOGS
+// ==========================================
+
+model StoreSettings {
+  id                       String   @id @default("default")
+  brandName                String   @default("CREDO")
+  legalName                String   @default("")
+  businessAddress          String   @default("")
+  city                     String   @default("")
+  state                    String   @default("")
+  stateCode                String   @default("")
+  postalCode               String   @default("")
+  country                  String   @default("India")
+  phone                    String   @default("")
+  email                    String   @default("")
+  website                  String   @default("")
+  gstin                    String   @default("")
+  isGstRegistered          Boolean  @default(false)
+  gstInclusivePricing      Boolean  @default(true)
+  defaultTaxRate           Decimal  @default(12) @db.Decimal(5, 2)
+  shippingTaxRate          Decimal  @default(12) @db.Decimal(5, 2)
+  invoicePrefix            String   @default("CREDO")
+  financialYear            String   @default("2026-27")
+  invoiceNumberPadding     Int      @default(4)
+  creditNotePrefix         String   @default("CREDO-CN")
+  authorizedSignatory      String   @default("")
+  returnPolicyText         String   @default("Unworn garments with original tags may be returned or exchanged per store policy.")
+  announcementText         String   @default("CREDO — OFFICIAL BLACK & CHROME STREETWEAR — AUTOMATED GST INVOICING & TRACKED DISPATCH")
+  codEnabled               Boolean  @default(false)
+  codInvoiceTrigger        String   @default("ON_CONFIRMATION") // Reserved; online payment only
+  mandatoryInvoiceInParcel Boolean  @default(true)
+  hidePricesOnPackingSlip  Boolean  @default(true)
+  razorpayEnabled          Boolean  @default(true)
+  stripeEnabled            Boolean  @default(false)
+  currency                 String   @default("INR")
+  defaultShippingFee       Decimal  @default(150) @db.Decimal(12, 2)
+  freeShippingThreshold    Decimal  @default(2999) @db.Decimal(12, 2)
+  instagramHandle          String   @default("@credo__clothing_")
+  instagramUrl             String   @default("https://www.instagram.com/credo__clothing_/")
+  updatedAt                DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}

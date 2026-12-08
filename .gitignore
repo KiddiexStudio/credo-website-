@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Environment
+.env
+client/.env
+server/.env
+
+# Builds
+client/build/
+dist/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Runtime uploads & generated PDFs
+server/uploads/invoices/*
+!server/uploads/invoices/.gitkeep
+server/uploads/credit-notes/*
+!server/uploads/credit-notes/.gitkeep
+server/uploads/packing-slips/*
+!server/uploads/packing-slips/.gitkeep
+server/uploads/products/*
+!server/uploads/products/.gitkeep
+server/uploads/social/*
+!server/uploads/social/.gitkeep
+server/uploads/banners/*
+!server/uploads/banners/.gitkeep
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
